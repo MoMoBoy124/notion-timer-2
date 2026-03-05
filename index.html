@@ -5,6 +5,7 @@
 <title>Study Timer</title>
 
 <style>
+
 html, body {
   margin: 0;
   padding: 0;
@@ -21,7 +22,7 @@ html, body {
   gap: 60px;
 }
 
-/* TIMER */
+/* TIMER RING */
 
 .ring-wrapper {
   position: relative;
@@ -38,7 +39,7 @@ svg {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%,-50%);
   font-size: 52px;
   font-weight: 600;
 }
@@ -48,7 +49,6 @@ svg {
 .controls {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 20px;
 }
 
@@ -78,24 +78,38 @@ button:hover {
 
 /* HEATMAP */
 
-.heatmap {
-  margin-top: 10px;
-  display: grid;
-  grid-template-columns: repeat(7, 14px);
-  gap: 5px;
+.heatmap-container {
+  margin-top: 25px;
 }
 
-.day {
-  width: 14px;
-  height: 14px;
+.heatmap-title {
+  font-size: 14px;
+  opacity: 0.7;
+  margin-bottom: 10px;
+}
+
+.heatmap {
+  display: grid;
+  grid-template-columns: repeat(7, 18px);
+  gap: 6px;
+}
+
+.heat {
+  width: 18px;
+  height: 18px;
   background: #2a2a2a;
   border-radius: 3px;
 }
 
-.level1 { background:#2e7d32 }
-.level2 { background:#43a047 }
-.level3 { background:#66bb6a }
-.level4 { background:#81c784 }
+.heat.active {
+  background: #4caf50;
+}
+
+/* TODAY OUTLINE */
+.heat.today {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
 
 </style>
 </head>
@@ -122,7 +136,6 @@ button:hover {
         r="100"
         cx="115"
         cy="115"
-        stroke-dasharray="628"
         transform="rotate(-90 115 115)"/>
     </svg>
 
@@ -140,7 +153,10 @@ button:hover {
       🔥 Streak: <span id="streak">0</span> days
     </div>
 
-    <div id="heatmap" class="heatmap"></div>
+    <div class="heatmap-container">
+      <div class="heatmap-title" id="monthLabel"></div>
+      <div class="heatmap" id="heatmap"></div>
+    </div>
 
   </div>
 
@@ -150,45 +166,28 @@ button:hover {
 
 const TOTAL_SECONDS = 7200;
 
-let endTimestamp = localStorage.getItem("endTimestamp")
-  ? parseInt(localStorage.getItem("endTimestamp"))
-  : null;
-
+let endTimestamp = null;
 let interval = null;
+let isRunning = false;
 
 const display = document.getElementById("display");
 const progress = document.getElementById("progress");
 const toggleBtn = document.getElementById("toggleBtn");
 const streakDisplay = document.getElementById("streak");
-const heatmap = document.getElementById("heatmap");
 
 const radius = 100;
 const circumference = 2 * Math.PI * radius;
 progress.style.strokeDasharray = circumference;
 
-/* SOUND */
-
-function playSound() {
-
-  const audio = new Audio(
-    "https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg"
-  );
-
-  audio.volume = 0.6;
-  audio.play();
-}
-
 /* TIMER */
 
 function getRemainingSeconds() {
 
-  if (!endTimestamp)
+  if (!endTimestamp) {
     return parseInt(localStorage.getItem("remaining") || TOTAL_SECONDS);
+  }
 
-  return Math.max(
-    0,
-    Math.floor((endTimestamp - Date.now()) / 1000)
-  );
+  return Math.max(0, Math.floor((endTimestamp - Date.now()) / 1000));
 }
 
 function updateDisplay() {
@@ -208,171 +207,173 @@ function updateDisplay() {
 
   localStorage.setItem("remaining", remaining);
 
-  if (remaining === 0 && endTimestamp) {
+  if (remaining === 0 && isRunning) {
 
     clearInterval(interval);
-
-    endTimestamp = null;
-
-    localStorage.removeItem("endTimestamp");
+    interval = null;
+    isRunning = false;
 
     toggleBtn.textContent = "Start";
 
     completeDay();
-
     playSound();
   }
 }
 
 /* CONTROLS */
 
-function toggleTimer() {
+function toggleTimer(){
 
-  if (endTimestamp) {
+  if (isRunning){
 
     const remaining = getRemainingSeconds();
-
     localStorage.setItem("remaining", remaining);
-
-    localStorage.removeItem("endTimestamp");
 
     endTimestamp = null;
 
     clearInterval(interval);
+    interval = null;
+
+    isRunning = false;
 
     toggleBtn.textContent = "Resume";
 
-  } else {
+  }
+
+  else {
 
     const remaining = getRemainingSeconds();
 
     endTimestamp = Date.now() + remaining * 1000;
 
-    localStorage.setItem("endTimestamp", endTimestamp);
+    interval = setInterval(updateDisplay,1000);
 
-    interval = setInterval(updateDisplay, 1000);
+    isRunning = true;
 
     toggleBtn.textContent = "Pause";
+
   }
+
 }
 
-function resetTimer() {
+function resetTimer(){
 
   clearInterval(interval);
 
+  interval = null;
+
+  isRunning = false;
+
   endTimestamp = null;
 
-  localStorage.removeItem("endTimestamp");
-
-  localStorage.setItem("remaining", TOTAL_SECONDS);
+  localStorage.setItem("remaining",TOTAL_SECONDS);
 
   toggleBtn.textContent = "Start";
 
   updateDisplay();
+
+}
+
+/* SOUND */
+
+function playSound(){
+
+  const audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+  audio.play();
+
 }
 
 /* STREAK */
 
-function completeDay() {
+function completeDay(){
 
-  const today = new Date();
-  const todayStr = today.toDateString();
+  const today = new Date().toDateString();
 
   const lastCompleted = localStorage.getItem("lastCompleted");
 
-  let streak = parseInt(localStorage.getItem("streak") || "0");
+  if (lastCompleted !== today){
 
-  if (!lastCompleted) {
+    let streak = parseInt(localStorage.getItem("streak") || "0");
 
-    streak = 1;
+    streak++;
 
-  } else {
+    localStorage.setItem("streak",streak);
+    localStorage.setItem("lastCompleted",today);
+    localStorage.setItem("study_"+today,"true");
 
-    const lastDate = new Date(lastCompleted);
-
-    const diff =
-      Math.floor((today-lastDate)/(1000*60*60*24));
-
-    if (diff === 1) streak++;
-    else if (diff > 1) streak = 1;
   }
 
-  localStorage.setItem("streak", streak);
-  localStorage.setItem("lastCompleted", todayStr);
-
-  recordHeatmap();
-
   loadStreak();
+  generateHeatmap();
+
 }
 
-function loadStreak() {
+function loadStreak(){
 
-  streakDisplay.textContent =
-    localStorage.getItem("streak") || "0";
+  streakDisplay.textContent = localStorage.getItem("streak") || "0";
+
+}
+
+/* MIDNIGHT RESET */
+
+function checkMidnightReset(){
+
+  const today = new Date().toDateString();
+  const lastVisit = localStorage.getItem("lastVisit");
+
+  if (lastVisit && lastVisit !== today){
+
+    localStorage.setItem("remaining",TOTAL_SECONDS);
+
+  }
+
+  localStorage.setItem("lastVisit",today);
+
 }
 
 /* HEATMAP */
 
-function recordHeatmap(){
+function generateHeatmap(){
 
-  const today = new Date().toISOString().slice(0,10);
+  const heatmap = document.getElementById("heatmap");
+  const monthLabel = document.getElementById("monthLabel");
 
-  let data =
-    JSON.parse(localStorage.getItem("heatmap")||"{}");
+  heatmap.innerHTML = "";
 
-  data[today] = (data[today]||0) + 1;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const todayDate = now.getDate();
 
-  localStorage.setItem("heatmap",JSON.stringify(data));
+  const monthName = now.toLocaleString("default",{month:"long"});
+  monthLabel.textContent = monthName + " " + year;
 
-  renderHeatmap();
-}
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const firstDay = new Date(year,month,1).getDay();
 
-function renderHeatmap(){
-
-  heatmap.innerHTML="";
-
-  const data =
-    JSON.parse(localStorage.getItem("heatmap")||"{}");
-
-  for(let i=29;i>=0;i--){
-
-    const d=new Date();
-
-    d.setDate(d.getDate()-i);
-
-    const key=d.toISOString().slice(0,10);
-
-    const value=data[key]||0;
-
-    const cell=document.createElement("div");
-
-    cell.classList.add("day");
-
-    if(value>=4)cell.classList.add("level4");
-    else if(value>=3)cell.classList.add("level3");
-    else if(value>=2)cell.classList.add("level2");
-    else if(value>=1)cell.classList.add("level1");
-
-    heatmap.appendChild(cell);
-  }
-}
-
-/* RESET */
-
-function checkMidnightReset(){
-
-  const today=new Date().toDateString();
-
-  const lastVisit=localStorage.getItem("lastVisit");
-
-  if(lastVisit && lastVisit!==today){
-
-    localStorage.setItem("remaining",TOTAL_SECONDS);
-
-    localStorage.removeItem("endTimestamp");
+  /* blank squares before month start */
+  for (let i=0;i<firstDay;i++){
+    const blank = document.createElement("div");
+    heatmap.appendChild(blank);
   }
 
-  localStorage.setItem("lastVisit",today);
+  for (let day=1; day<=daysInMonth; day++){
+
+    const date = new Date(year,month,day).toDateString();
+
+    const square = document.createElement("div");
+    square.className="heat";
+
+    if (localStorage.getItem("study_"+date)){
+      square.classList.add("active");
+    }
+
+    if (day === todayDate){
+      square.classList.add("today");
+    }
+
+    heatmap.appendChild(square);
+  }
 }
 
 /* INIT */
@@ -381,18 +382,12 @@ function init(){
 
   checkMidnightReset();
 
-  if(endTimestamp){
-
-    interval=setInterval(updateDisplay,1000);
-
-    toggleBtn.textContent="Pause";
-  }
-
   updateDisplay();
 
   loadStreak();
 
-  renderHeatmap();
+  generateHeatmap();
+
 }
 
 init();
