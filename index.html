@@ -164,6 +164,8 @@ button:hover {
 
 <script>
 
+let currentDay = new Date().toDateString();  
+  
 const TOTAL_SECONDS = 7200;
 
 let endTimestamp = null;
@@ -331,6 +333,26 @@ function checkMidnightReset(){
 
 }
 
+function checkDayChange(){
+
+  const today = new Date().toDateString();
+
+  if(today !== currentDay){
+
+    currentDay = today;
+
+    /* reset timer for new day */
+    localStorage.setItem("remaining", TOTAL_SECONDS);
+    localStorage.removeItem("lastCompleted");
+
+    resetTimer();
+
+    /* regenerate heatmap so today moves */
+    generateHeatmap();
+  }
+
+}
+
 /* HEATMAP */
 
 function generateHeatmap(){
@@ -391,6 +413,8 @@ function init(){
 }
 
 init();
+
+setInterval(checkDayChange, 60000); // check every minute
 
 </script>
 
